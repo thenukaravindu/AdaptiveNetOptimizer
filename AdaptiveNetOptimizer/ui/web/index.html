@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AdaptiveNetOptimizer</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="bg-orb orb-1"></div>
+  <div class="bg-orb orb-2"></div>
+
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M2 12h3l3-7 4 14 3-7h7" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div>
+          <h1>AdaptiveNet<span>Optimizer</span></h1>
+          <p class="subtitle" id="ifaceBadge">Interface: Detecting... • Admin: Checking...</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="state-pill state-healthy" id="statePill">
+          <span class="pulse-dot"></span>
+          <span id="stateText">HEALTHY</span>
+        </div>
+        <button class="icon-btn" id="trayBtn" title="Minimize to System Tray">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M5 12h14" stroke-linecap="round"/>
+          </svg>
+          Tray
+        </button>
+        <button class="icon-btn danger" id="exitBtn" title="Restore Defaults & Exit">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 6L6 18M6 6l12 12" stroke-linecap="round"/>
+          </svg>
+          Restore &amp; Exit
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Dashboard Grid -->
+    <main class="grid">
+      <!-- Left Column: Telemetry + Live Chart -->
+      <section class="left-col">
+        <!-- Quick Stat Strip -->
+        <div class="kpi-row">
+          <div class="glass-card kpi-card">
+            <span class="kpi-label">DOWNLOAD</span>
+            <div class="kpi-val"><span id="dlSpeed">0.00</span> <small>Mbps</small></div>
+          </div>
+          <div class="glass-card kpi-card">
+            <span class="kpi-label">UPLOAD</span>
+            <div class="kpi-val"><span id="ulSpeed">0.00</span> <small>Mbps</small></div>
+          </div>
+          <div class="glass-card kpi-card">
+            <span class="kpi-label">LATENCY</span>
+            <div class="kpi-val"><span id="pingVal">--</span> <small>ms</small></div>
+          </div>
+          <div class="glass-card kpi-card">
+            <span class="kpi-label">PACKET LOSS</span>
+            <div class="kpi-val"><span id="lossVal">0</span> <small>%</small></div>
+          </div>
+        </div>
+
+        <!-- Router Signal Gauges -->
+        <div class="glass-card gauges-card">
+          <div class="card-head">
+            <h2>ZLT S10 RF Telemetry</h2>
+            <span class="chip" id="bandChip">Band: --</span>
+          </div>
+          <div class="gauges-row">
+            <div class="gauge-box">
+              <svg class="gauge-svg" viewBox="0 0 160 110">
+                <path class="gauge-track" d="M 20 95 A 60 60 0 0 1 140 95" />
+                <path class="gauge-fill" id="rsrpArc" d="M 20 95 A 60 60 0 0 1 140 95" />
+              </svg>
+              <div class="gauge-readout">
+                <strong id="rsrpVal">--</strong>
+                <span>dBm</span>
+              </div>
+              <div class="gauge-title">RSRP (Signal Strength)</div>
+            </div>
+
+            <div class="gauge-box">
+              <svg class="gauge-svg" viewBox="0 0 160 110">
+                <path class="gauge-track" d="M 20 95 A 60 60 0 0 1 140 95" />
+                <path class="gauge-fill" id="sinrArc" d="M 20 95 A 60 60 0 0 1 140 95" />
+              </svg>
+              <div class="gauge-readout">
+                <strong id="sinrVal">--</strong>
+                <span>dB</span>
+              </div>
+              <div class="gauge-title">SINR (Signal Quality)</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Throughput & Ping Sparkline -->
+        <div class="glass-card chart-card">
+          <div class="card-head">
+            <h2>Live Network Pulse</h2>
+            <div class="legend">
+              <span class="leg-item"><i class="dot dl"></i>Download</span>
+              <span class="leg-item"><i class="dot ul"></i>Upload</span>
+              <span class="leg-item"><i class="dot ping"></i>Ping</span>
+            </div>
+          </div>
+          <canvas id="trafficChart" width="620" height="160"></canvas>
+        </div>
+      </section>
+
+      <!-- Right Column: Controls, Active Profile, Decision Log -->
+      <section class="right-col">
+        <div class="glass-card controls-card">
+          <div class="card-head">
+            <h2>Optimization Controls</h2>
+            <span class="chip accent" id="mockChip">SIMULATION</span>
+          </div>
+
+          <label class="toggle-row">
+            <div>
+              <strong>Auto-Optimize Mode</strong>
+              <p>Hysteresis 15s • Cooldown 60s</p>
+            </div>
+            <input type="checkbox" id="autoToggle" checked />
+            <span class="switch"></span>
+          </label>
+
+          <label class="toggle-row">
+            <div>
+              <strong>Gaming / Meeting Priority</strong>
+              <p>PyDivert DSCP EF (UDP Real-time)</p>
+            </div>
+            <input type="checkbox" id="priorityToggle" />
+            <span class="switch"></span>
+          </label>
+
+          <button class="boost-btn" id="boostBtn">
+            <span id="boostText">Boost Now</span>
+          </button>
+        </div>
+
+        <div class="glass-card profile-card">
+          <div class="card-head">
+            <h2>Active Tuning Profile</h2>
+          </div>
+          <div class="profile-grid">
+            <div class="profile-item">
+              <span>Active DNS</span>
+              <strong id="dnsVal">Auto (DHCP)</strong>
+            </div>
+            <div class="profile-item">
+              <span>Interface MTU</span>
+              <strong id="mtuVal">1500</strong>
+            </div>
+            <div class="profile-item">
+              <span>Paused Apps</span>
+              <strong id="pausedVal">0</strong>
+            </div>
+            <div class="profile-item">
+              <span>Last Action</span>
+              <strong id="lastActionVal">Initialized</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="glass-card log-card">
+          <div class="card-head">
+            <h2>Decision Engine Feed</h2>
+          </div>
+          <ul class="event-list" id="eventList">
+            <li>System initialized. Waiting for first telemetry cycle...</li>
+          </ul>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

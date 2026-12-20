@@ -1,0 +1,94 @@
+Complete Software & Project Development Workflow
+Plaintext
+[Phase 1: Planning & Setup] ──▶ [Phase 2: Core Backend Modules] ──▶ [Phase 3: Controller & Logic]
+                                                                               │
+[Phase 6: Packaging (.exe)] ◀── [Phase 5: Testing & Tuning]   ◀── [Phase 4: Desktop GUI / Tray]
+Phase 1: Environment Setup & Tech Stack Selection
+Build the software using Python for rapid network scripting and OS-level control, packaged into a standalone Windows application:
+
+Language: Python 3.10+
+
+Network & OS Control Libraries:
+
+psutil (Monitor real-time bandwidth and suspend/kill background apps)
+
+subprocess (Execute netsh and ipconfig commands for MTU and DNS)
+
+requests (Poll your ZLT S10 router's 192.168.8.1 API for RSRP and SINR)
+
+pydivert (Windows packet-level interception for QoS traffic prioritization)
+
+User Interface (GUI): CustomTkinter (Modern dark/light mode desktop UI) + pystray (Minimize to Windows System Tray).
+
+Packaging: PyInstaller (Converts your Python scripts into a single NetOptimizer.exe file).
+
+Phase 2: Modular Backend Development (Build in Order)
+Develop and test each of the four core modules independently before connecting them:
+
+Module A — Router Telemetry Poller:
+
+Write a script that logs into 192.168.8.1 and parses the RSRP and SINR values every 5 seconds.
+
+Add a band-switching function if SINR < 0 persists.
+
+Module B — Dynamic DNS & Latency Probe:
+
+Send ICMP pings to 1.1.1.1, 8.8.8.8, and 9.9.9.9.
+
+Automatically apply the fastest DNS using netsh interface ip set dns.
+
+Module C — Adaptive MTU & TCP Tuner:
+
+Dynamically adjust interface MTU (1500 in Healthy state 
+→
+→ 1360 in Critical state) using netsh interface ipv4 set subinterface.
+
+Module D — QoS & Background Process Guard:
+
+Monitor active processes and throttle/pause non-essential updaters (OneDrive, Steam, Windows Update) when signal drops below -110 dBm.
+
+Route real-time ports (Zoom, Meet, gaming) to a high-priority packet queue.
+
+Phase 3: Central Decision Engine & Safety Mechanisms
+Connect all four modules to a central background thread (controller.py) with built-in safeguards:
+
+State Machine: Classify connection health into Healthy, Degraded, or Critical based on live RSRP, SINR, and packet loss.
+
+Hysteresis & Cooldowns: Require poor signal conditions to last at least 15 seconds before changing MTU or router bands, and enforce a 60-second cooldown to prevent connection drops.
+
+Safe Exit Cleanup (atexit): Automatically restore default MTU (1500), reset DNS to automatic, and resume paused apps whenever the user closes the software.
+
+Phase 4: Desktop GUI & System Tray Integration
+Build a clean, non-blocking interface (running the network loop in a separate threading.Thread so the UI never freezes):
+
+Live Dashboard: Display real-time Download/Upload speeds, Ping (ms), Router RSRP/SINR gauges, and current system state (Healthy / Degraded / Critical).
+
+Control Toggles: Manual overrides ("Boost Now", "Auto-Optimize Mode", "Gaming/Meeting Priority").
+
+System Tray Mode: Allow the app to run quietly in the background next to the Windows clock with toast notifications when emergency optimizations trigger.
+
+Phase 5: Testing, Benchmarking & Documentation (For Your Project Report)
+To validate the software for a project presentation or report, run Before vs. After benchmarks under weak signal conditions (RSRP < -110 dBm):
+
+Metrics to Record: Average Ping (ms), Jitter, Packet Loss (%), and Web Page Load Time while a background download is active.
+
+Deliverables to Prepare: System Architecture Diagram, Flowchart of the Decision Engine, Source Code Repository (GitHub), and Benchmark Comparison Graphs.
+
+Phase 6: Packaging & Deployment
+Bundle the application with Administrator manifest privileges (required for netsh and pydivert) using PyInstaller --onefile --uac-admin.
+
+Starter Project Folder Structure
+Plaintext
+AdaptiveNetOptimizer/
+├── main.py                  # Entry point (Launches GUI + Background Controller)
+├── config.py                # Thresholds (RSRP limits, DNS list, Whitelisted apps)
+├── core/
+│   ├── controller.py        # Central State Machine & Cooldown Logic
+│   ├── router_api.py        # Module 1: ZLT S10 RSRP/SINR poller & Band switcher
+│   ├── smart_dns.py         # Module 2: ICMP latency tester & DNS switcher
+│   ├── tcp_mtu.py           # Module 3: Dynamic MTU & TCP window adjuster
+│   └── qos_guard.py         # Module 4: Process blocker & packet prioritizer
+├── ui/
+│   └── dashboard.py         # CustomTkinter GUI + System Tray handler
+└── utils/
+    └── cleanup.py           # Restores default Windows network settings on exit

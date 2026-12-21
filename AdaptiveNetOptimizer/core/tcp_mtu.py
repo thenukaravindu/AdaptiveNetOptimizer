@@ -55,14 +55,18 @@ class TcpMtuTuner:
         logger.info("Set MTU=%d on '%s'.", mtu, iface)
         return True
 
-    def apply_for_state(self, state_name: str) -> bool:
+    def apply_for_state(
+        self,
+        state_name: str,
+        mtu_targets: Optional[dict[str, int]] = None,
+    ) -> bool:
         """Map connection health state name to target MTU."""
-        targets = {
+        targets = mtu_targets or {
             "Healthy": config.MTU_HEALTHY,
             "Degraded": config.MTU_DEGRADED,
             "Critical": config.MTU_CRITICAL,
         }
-        target_mtu = targets.get(state_name, config.MTU_HEALTHY)
+        target_mtu = targets.get(state_name, targets.get("Healthy", config.MTU_HEALTHY))
         return self.set_mtu(target_mtu)
 
 

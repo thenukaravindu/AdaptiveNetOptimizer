@@ -25,6 +25,9 @@ const els = {
   priorityToggle: document.getElementById("priorityToggle"),
   boostBtn: document.getElementById("boostBtn"),
   boostText: document.getElementById("boostText"),
+  activeProfileBadge: document.getElementById("activeProfileBadge"),
+  profileButtons: document.getElementById("profileButtons"),
+  profileDesc: document.getElementById("profileDesc"),
   trayBtn: document.getElementById("trayBtn"),
   exitBtn: document.getElementById("exitBtn"),
   dnsVal: document.getElementById("dnsVal"),
@@ -131,6 +134,16 @@ function applySnapshot(s) {
   els.autoToggle.checked = Boolean(s.auto_optimize);
   els.priorityToggle.checked = Boolean(s.priority_mode);
 
+  if (s.active_profile) {
+    els.activeProfileBadge.textContent = `branch: ${s.active_profile}`;
+    els.profileButtons.querySelectorAll(".branch-btn").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.profile === s.active_profile);
+    });
+  }
+  if (s.active_profile_desc) {
+    els.profileDesc.textContent = s.active_profile_desc;
+  }
+
   if (s.interface_name !== undefined) {
     const adminTxt = s.is_admin ? "Admin Active" : "Standard User (Limited)";
     els.ifaceBadge.textContent = `Interface: ${s.interface_name || "None"} • ${adminTxt}`;
@@ -187,6 +200,15 @@ els.boostBtn.addEventListener("click", async () => {
     els.boostBtn.disabled = false;
     els.boostText.textContent = "Boost Now";
   }
+});
+
+els.profileButtons.addEventListener("click", async (event) => {
+  const btn = event.target.closest(".branch-btn");
+  if (!btn || !window.pywebview?.api) return;
+  const profileName = btn.dataset.profile;
+  if (!profileName) return;
+  const snap = await window.pywebview.api.checkout_profile(profileName);
+  applySnapshot(snap);
 });
 
 els.trayBtn.addEventListener("click", () => {

@@ -116,8 +116,22 @@
         </div>
       </section>
 
-      <!-- Right Column: Controls, Active Profile, Decision Log -->
+      <!-- Right Column: Profiles, Controls, Active Profile, Decision Log -->
       <section class="right-col">
+        <div class="glass-card branch-card">
+          <div class="card-head">
+            <h2>Config Profiles</h2>
+            <span class="chip branch-chip" id="activeProfileBadge">branch: Balanced</span>
+          </div>
+          <div class="branch-grid" id="profileButtons">
+            <button class="branch-btn active" data-profile="Balanced">Balanced</button>
+            <button class="branch-btn" data-profile="Gaming">Gaming</button>
+            <button class="branch-btn" data-profile="YouTube">YouTube</button>
+            <button class="branch-btn" data-profile="Work">Work</button>
+          </div>
+          <p class="branch-desc" id="profileDesc">Auto-adaptive baseline for general browsing</p>
+        </div>
+
         <div class="glass-card controls-card">
           <div class="card-head">
             <h2>Optimization Controls</h2>

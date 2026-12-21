@@ -12,6 +12,7 @@ from typing import Any, Callable, Optional
 import psutil
 
 import config
+from core.profiles import NetworkProfile, ProfileManager
 from core.qos_guard import QoSGuard
 from core.router_api import RouterAPI, RouterTelemetry
 from core.smart_dns import apply_dns, probe_dns_server, select_fastest_dns
@@ -47,6 +48,8 @@ class SystemSnapshot:
     is_mock: bool = config.MOCK_ROUTER
     is_admin: bool = False
     interface_name: Optional[str] = None
+    active_profile: str = "Balanced"
+    active_profile_desc: str = ""
     last_action: str = "Initialized"
     events: list[str] = field(default_factory=list)
     updated_at: float = field(default_factory=time.time)
@@ -59,12 +62,15 @@ class NetworkController:
         self.router = RouterAPI()
         self.mtu_tuner = TcpMtuTuner()
         self.qos_guard = QoSGuard()
+        self.profile_manager = ProfileManager()
         self.on_update = on_update
 
         self.snapshot = SystemSnapshot(
             is_mock=self.router.mock_mode,
             is_admin=is_admin(),
             interface_name=detect_active_interface(),
+            active_profile=self.profile_manager.active.name,
+            active_profile_desc=self.profile_manager.active.description,
         )
         self._stop_event = threading.Event()
         self._thread: Optional[threading.Thread] = None
@@ -113,6 +119,9 @@ class NetworkController:
             "is_mock": s.is_mock,
             "is_admin": s.is_admin,
             "interface_name": s.interface_name,
+            "active_profile": s.active_profile,
+            "active_profile_desc": s.active_profile_desc,
+            "profiles": self.profile_manager.list_profiles(),
             "last_action": s.last_action,
             "events": list(s.events),
         }
@@ -168,10 +177,11 @@ class NetworkController:
             self._pending_since = now
             return
 
-        if self._pending_since is None or (now - self._pending_since) < config.HYSTERESIS_SECONDS:
+        profile = self.profile_manager.active
+        if self._pending_since is None or (now - self._pending_since) < profile.hysteresis_seconds:
             return
 
-        if (now - self._last_optimization_ts) < config.ACTION_COOLDOWN_SECONDS:
+        if (now - self._last_optimization_ts) < profile.cooldown_seconds:
             return
 
         prev_state = self.snapshot.state
@@ -184,6 +194,35 @@ class NetworkController:
         if self.snapshot.auto_optimize:
             self.trigger_optimization(candidate)
 
+    def checkout_profile(self, profile_name: str) -> SystemSnapshot:
+        """Instantly switch Config Profile (like git checkout <branch>)."""
+        prev_name = self.profile_manager.active.name
+        profile: NetworkProfile = self.profile_manager.checkout(profile_name)
+
+        self.snapshot.active_profile = profile.name
+        self.snapshot.active_profile_desc = profile.description
+
+        # Reset previously paused apps before applying the new profile's policy.
+        self.qos_guard.resume_all()
+        self.qos_guard.set_priority_ports(profile.priority_udp_ports)
+        self.set_priority_mode(profile.priority_mode, record_event=False)
+
+        self.mtu_tuner.apply_for_state(self.snapshot.state.value, profile.mtu_targets())
+        self.snapshot.active_mtu = self.mtu_tuner.current_mtu
+
+        if profile.preferred_dns and profile.preferred_dns != self.snapshot.active_dns:
+            if apply_dns(profile.preferred_dns):
+                self.snapshot.active_dns = profile.preferred_dns
+
+        if profile.pause_immediately:
+            self.qos_guard.pause_background_updaters(profile.throttled_processes)
+
+        self.snapshot.paused_count = len(self.qos_guard.paused_pids)
+        self._record_event(f"Checked out profile: {prev_name} -> {profile.name}")
+        if self.on_update:
+            self.on_update(self.snapshot)
+        return self.snapshot
+
     def trigger_optimization(self, state: Optional[HealthState] = None) -> None:
         """Run optimization actions for the given (or current) health state."""
         if not self._opt_lock.acquire(blocking=False):
@@ -191,7 +230,8 @@ class NetworkController:
 
         try:
             target_state = state or self.snapshot.state
-            self.mtu_tuner.apply_for_state(target_state.value)
+            profile = self.profile_manager.active
+            self.mtu_tuner.apply_for_state(target_state.value, profile.mtu_targets())
             self.snapshot.active_mtu = self.mtu_tuner.current_mtu
 
             best_dns = select_fastest_dns()
@@ -201,15 +241,16 @@ class NetworkController:
                     self._record_event(f"DNS switched to {best_dns.server} ({best_dns.avg_ms}ms via {best_dns.method})")
 
             if target_state == HealthState.CRITICAL:
-                paused = self.qos_guard.pause_background_updaters()
+                paused = self.qos_guard.pause_background_updaters(profile.throttled_processes)
                 if self.snapshot.sinr_db is not None and self.snapshot.sinr_db < config.SINR_CRITICAL_MAX_DB:
                     self.router.switch_band("B3")
-                self._record_event(f"Critical safeguard active (MTU={self.snapshot.active_mtu}, paused={len(paused)})")
+                self._record_event(f"[{profile.name}] Critical safeguard active (MTU={self.snapshot.active_mtu}, paused={len(paused)})")
             elif target_state == HealthState.HEALTHY:
-                self.qos_guard.resume_all()
-                self._record_event(f"Healthy profile active (MTU={self.snapshot.active_mtu})")
+                if not profile.pause_immediately:
+                    self.qos_guard.resume_all()
+                self._record_event(f"[{profile.name}] Healthy profile active (MTU={self.snapshot.active_mtu})")
             else:
-                self._record_event(f"Degraded tuning applied (MTU={self.snapshot.active_mtu})")
+                self._record_event(f"[{profile.name}] Degraded tuning applied (MTU={self.snapshot.active_mtu})")
 
             self.snapshot.paused_count = len(self.qos_guard.paused_pids)
         finally:
@@ -219,15 +260,17 @@ class NetworkController:
         self.snapshot.auto_optimize = enabled
         self._record_event(f"Auto-Optimize {'ON' if enabled else 'OFF'}")
 
-    def set_priority_mode(self, enabled: bool) -> None:
+    def set_priority_mode(self, enabled: bool, record_event: bool = True) -> None:
         self.snapshot.priority_mode = enabled
         if enabled:
             started = self.qos_guard.start_packet_prioritizer()
-            msg = "Gaming/Meeting Priority ON (DSCP EF)" if started else "Priority Mode requires Admin"
-            self._record_event(msg)
+            if record_event:
+                msg = "Gaming/Meeting Priority ON (DSCP EF)" if started else "Priority Mode requires Admin"
+                self._record_event(msg)
         else:
             self.qos_guard.stop_packet_prioritizer()
-            self._record_event("Gaming/Meeting Priority OFF")
+            if record_event:
+                self._record_event("Gaming/Meeting Priority OFF")
 
     def run_once(self) -> SystemSnapshot:
         """Execute one polling and decision cycle."""

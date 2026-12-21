@@ -47,6 +47,10 @@ class WebBridge:
         self._dashboard.controller.trigger_optimization()
         return self._dashboard.controller.get_snapshot_dict()
 
+    def checkout_profile(self, name: str) -> dict[str, Any]:
+        self._dashboard.controller.checkout_profile(name)
+        return self._dashboard.controller.get_snapshot_dict()
+
     def minimize_to_tray(self) -> None:
         self._dashboard.minimize_to_tray()
 
@@ -76,8 +80,20 @@ class OptimizerDashboard:
             self._window.hide()
         if self._tray_icon is not None:
             return
+        profile_items = [
+            pystray.MenuItem(
+                p["name"],
+                self._make_profile_handler(p["name"]),
+                checked=lambda _item, pname=p["name"]: (
+                    self.controller.profile_manager.active.name == pname
+                ),
+                radio=True,
+            )
+            for p in self.controller.profile_manager.list_profiles()
+        ]
         menu = pystray.Menu(
             pystray.MenuItem("Open Dashboard", self._restore_from_tray, default=True),
+            pystray.MenuItem("Switch Profile", pystray.Menu(*profile_items)),
             pystray.MenuItem("Restore & Exit", self._quit_from_tray),
         )
         self._tray_icon = pystray.Icon(
@@ -87,6 +103,11 @@ class OptimizerDashboard:
             menu,
         )
         threading.Thread(target=self._tray_icon.run, daemon=True).start()
+
+    def _make_profile_handler(self, name: str):
+        def _handler(_icon=None, _item=None) -> None:
+            self.controller.checkout_profile(name)
+        return _handler
 
     def _restore_from_tray(self, _icon=None, _item=None) -> None:
         if self._window is not None:

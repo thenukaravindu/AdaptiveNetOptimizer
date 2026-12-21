@@ -30,6 +30,12 @@
           <span class="pulse-dot"></span>
           <span id="stateText">HEALTHY</span>
         </div>
+        <button class="icon-btn ai-launch-btn" id="aiOpenBtn" title="Open AI Network Copilot">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 3l2.2 4.8L19 10l-4.8 2.2L12 17l-2.2-4.8L5 10l4.8-2.2L12 3z" stroke-linejoin="round"/>
+          </svg>
+          AI Copilot
+        </button>
         <button class="icon-btn" id="trayBtn" title="Minimize to System Tray">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M5 12h14" stroke-linecap="round"/>
@@ -196,6 +202,37 @@
       </section>
     </main>
   </div>
+
+  <!-- Slide-over Hybrid AI Copilot Drawer -->
+  <aside class="ai-drawer" id="aiDrawer" aria-hidden="true">
+    <div class="ai-header">
+      <div>
+        <h3>AI Network Copilot</h3>
+        <span class="chip ai-mode-chip" id="aiModeBadge">OFFLINE ENGINE</span>
+      </div>
+      <div class="ai-header-actions">
+        <button class="icon-btn small" id="aiCloseBtn" title="Close">✕</button>
+      </div>
+    </div>
+
+    <div class="ai-chips" id="aiQuickChips">
+      <button class="ai-chip" data-prompt="Fix my lag">Fix my lag</button>
+      <button class="ai-chip" data-prompt="Optimize for gaming">Optimize for Gaming</button>
+      <button class="ai-chip" data-prompt="Optimize for Zoom call">Optimize for Zoom</button>
+      <button class="ai-chip" data-prompt="Explain my signal">Explain my signal</button>
+    </div>
+
+    <div class="ai-messages" id="aiMessages">
+      <div class="ai-msg bot">
+        Hi! I can switch profiles, probe fastest DNS, tune MTU, and explain your LTE signal.
+      </div>
+    </div>
+
+    <form class="ai-input-row" id="aiForm">
+      <input type="text" id="aiInput" placeholder="Ask AI (e.g. 'Why is my ping high?')" autocomplete="off" />
+      <button type="submit" class="boost-btn ai-send-btn" id="aiSendBtn">Send</button>
+    </form>
+  </aside>
 
   <script src="app.js"></script>
 </body>

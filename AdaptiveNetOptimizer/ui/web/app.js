@@ -30,6 +30,15 @@ const els = {
   profileDesc: document.getElementById("profileDesc"),
   trayBtn: document.getElementById("trayBtn"),
   exitBtn: document.getElementById("exitBtn"),
+  aiOpenBtn: document.getElementById("aiOpenBtn"),
+  aiCloseBtn: document.getElementById("aiCloseBtn"),
+  aiDrawer: document.getElementById("aiDrawer"),
+  aiModeBadge: document.getElementById("aiModeBadge"),
+  aiQuickChips: document.getElementById("aiQuickChips"),
+  aiMessages: document.getElementById("aiMessages"),
+  aiForm: document.getElementById("aiForm"),
+  aiInput: document.getElementById("aiInput"),
+  aiSendBtn: document.getElementById("aiSendBtn"),
   dnsVal: document.getElementById("dnsVal"),
   mtuVal: document.getElementById("mtuVal"),
   pausedVal: document.getElementById("pausedVal"),
@@ -219,7 +228,100 @@ els.exitBtn.addEventListener("click", () => {
   window.pywebview?.api?.quit_app();
 });
 
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function setAiModeBadge(mode) {
+  const labels = {
+    gemini: "GEMINI AI",
+    openai: "OPENAI AI",
+    offline: "OFFLINE ENGINE",
+  };
+  els.aiModeBadge.textContent = labels[mode] || "OFFLINE ENGINE";
+}
+
+function appendChatMessage(role, text, actions = []) {
+  const div = document.createElement("div");
+  div.className = `ai-msg ${role}`;
+  let html = escapeHtml(text);
+  if (Array.isArray(actions) && actions.length > 0) {
+    const pills = actions
+      .map((a) => `<span class="ai-action-pill">✓ ${escapeHtml(a)}</span>`)
+      .join("");
+    html += `<div class="ai-actions-row">${pills}</div>`;
+  }
+  div.innerHTML = html;
+  els.aiMessages.appendChild(div);
+  els.aiMessages.scrollTop = els.aiMessages.scrollHeight;
+}
+
+let aiBusy = false;
+
+async function sendAiPrompt(promptText) {
+  const text = (promptText || "").trim();
+  if (!text || !window.pywebview?.api || aiBusy) return;
+  aiBusy = true;
+  appendChatMessage("user", text);
+  const thinkingEl = document.createElement("div");
+  thinkingEl.className = "ai-msg bot";
+  thinkingEl.textContent = "Thinking...";
+  els.aiMessages.appendChild(thinkingEl);
+  els.aiMessages.scrollTop = els.aiMessages.scrollHeight;
+
+  els.aiSendBtn.disabled = true;
+  els.aiSendBtn.textContent = "...";
+  try {
+    const res = await window.pywebview.api.ask_ai(text);
+    thinkingEl.remove();
+    if (res) {
+      setAiModeBadge(res.mode);
+      appendChatMessage("bot", res.reply || "Done.", res.actions || []);
+      if (res.snapshot) applySnapshot(res.snapshot);
+    } else {
+      appendChatMessage("bot", "No response returned from backend.");
+    }
+  } catch (err) {
+    thinkingEl.remove();
+    appendChatMessage("bot", `Could not reach AI Copilot backend (${err?.message || err}).`);
+  } finally {
+    aiBusy = false;
+    els.aiSendBtn.disabled = false;
+    els.aiSendBtn.textContent = "Send";
+  }
+}
+
+els.aiOpenBtn.addEventListener("click", () => {
+  els.aiDrawer.classList.add("open");
+  els.aiDrawer.setAttribute("aria-hidden", "false");
+});
+
+els.aiCloseBtn.addEventListener("click", () => {
+  els.aiDrawer.classList.remove("open");
+  els.aiDrawer.setAttribute("aria-hidden", "true");
+});
+
+els.aiQuickChips.addEventListener("click", (event) => {
+  const chip = event.target.closest(".ai-chip");
+  if (!chip) return;
+  sendAiPrompt(chip.dataset.prompt);
+});
+
+els.aiForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const text = els.aiInput.value;
+  els.aiInput.value = "";
+  sendAiPrompt(text);
+});
+
 window.addEventListener("pywebviewready", () => {
   pollState();
+  window.pywebview?.api?.get_ai_status().then((st) => {
+    if (st?.provider) setAiModeBadge(st.provider);
+  });
   setInterval(pollState, 1500);
 });

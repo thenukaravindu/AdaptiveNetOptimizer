@@ -7,6 +7,7 @@ import re
 import socket
 import subprocess
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Optional
 
@@ -73,8 +74,9 @@ def probe_dns_server(
 def select_fastest_dns(
     servers: tuple[str, ...] = config.DNS_SERVERS,
 ) -> Optional[DnsProbeResult]:
-    """Probe configured DNS servers and return the lowest-latency reachable one."""
-    results = [probe_dns_server(ip) for ip in servers]
+    """Probe configured DNS servers in parallel and return the lowest-latency one."""
+    with ThreadPoolExecutor(max_workers=max(1, len(servers))) as pool:
+        results = list(pool.map(lambda ip: probe_dns_server(ip, count=1), servers))
     reachable = [r for r in results if r.avg_ms is not None and r.packet_loss_pct < 100.0]
     if not reachable:
         return None

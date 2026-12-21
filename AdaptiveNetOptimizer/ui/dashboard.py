@@ -11,6 +11,7 @@ import pystray
 import webview
 from PIL import Image, ImageDraw
 
+from core.ai_agent import HybridAIAgent
 from core.controller import NetworkController
 
 logger = logging.getLogger(__name__)
@@ -51,6 +52,13 @@ class WebBridge:
         self._dashboard.controller.checkout_profile(name)
         return self._dashboard.controller.get_snapshot_dict()
 
+    def ask_ai(self, message: str) -> dict[str, Any]:
+        return self._dashboard.ai_agent.ask(message)
+
+    def get_ai_status(self) -> dict[str, Any]:
+        prov = self._dashboard.ai_agent.active_provider()
+        return {"provider": prov, "configured": prov != "offline"}
+
     def minimize_to_tray(self) -> None:
         self._dashboard.minimize_to_tray()
 
@@ -63,6 +71,7 @@ class OptimizerDashboard:
 
     def __init__(self) -> None:
         self.controller = NetworkController()
+        self.ai_agent = HybridAIAgent(self.controller)
         self._bridge = WebBridge(self)
         self._window: Optional[webview.Window] = None
         self._tray_icon: Optional[pystray.Icon] = None
@@ -135,8 +144,8 @@ class OptimizerDashboard:
             url=WEB_INDEX_PATH.as_uri(),
             js_api=self._bridge,
             width=1140,
-            height=740,
-            min_size=(920, 640),
+            height=680,
+            min_size=(880, 600),
             background_color="#060913",
         )
         self._window.events.closing += self._on_window_closing
